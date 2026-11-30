@@ -3,21 +3,17 @@ import { APP_CONFIG } from "../../../config/appConfig.js";
 import { dbStorage } from "../../services/StorageService.js";
 
 /**
- * Модуль 3: Учёт навигационных координат и конвертация 1:8 (FR-05, FR-06, FR-09)
+ * Модуль 3 (завершённый): Навигационные координаты, конвертация 1:8 и редактирование точек (FR-05, FR-06, FR-09)
  */
 export class CoordinateModule {
-  /**
-   * Пересчитывает координаты между Верхним миром и Незером (коэффициент 1:8)
-   * @param {number} x - Координата X
-   * @param {number} z - Координата Z
-   * @param {string} fromDimension - Исходное измерение ("Overworld" или "The Nether")
-   * @returns {Object} Пересчитанные координаты { dimension, x, z }
-   */
+  constructor(authModule) {
+    this.authModule = authModule;
+  }
+
   convertNetherRatio(x, z, fromDimension) {
     if (typeof x !== "number" || typeof z !== "number" || Number.isNaN(x) || Number.isNaN(z)) {
       throw new Error("Ошибка расчёта: координаты X и Z должны быть числами.");
     }
-
     if (fromDimension === "Overworld") {
       return {
         dimension: "The Nether",
@@ -35,16 +31,14 @@ export class CoordinateModule {
     throw new Error("Конвертация 1:8 поддерживается только между Overworld и The Nether.");
   }
 
-  /**
-   * Добавляет точку координат к миру (с опциональным созданием парного портала)
-   * @param {string} worldId - ID мира
-   * @param {Object} coordDto - { name, dimension, x, y, z, category, autoNetherPortal }
-   * @returns {Object} Сохраняемая точка (и связанная точка портала при наличии)
-   */
-  addCoordinate(worldId, coordDto) {
-    const worldExists = dbStorage.worlds.some((w) => w.id === worldId);
-    if (!worldExists) {
+  addCoordinate(token, worldId, coordDto) {
+    const session = this.authModule.validateSession(token);
+    const world = dbStorage.worlds.find((w) => w.id === worldId);
+    if (!world) {
       throw new Error("Ошибка: указанный мир или сервер не найден.");
+    }
+    if (world.ownerId !== session.userId) {
+      throw new Error("Ошибка доступа: добавлять точки может только владелец мира.");
     }
 
     const { name, dimension, x, y, z, category, autoNetherPortal } = coordDto || {};
@@ -89,13 +83,24 @@ export class CoordinateModule {
     return { mainPoint, linkedPortal };
   }
 
-  /**
-   * Фильтрует координаты мира по измерению и поисковому запросу
-   * @param {string} worldId - ID мира
-   * @param {string} dimension - Фильтр измерения (необязательно)
-   * @param {string} query - Поисковая подстрока (необязательно)
-   * @returns {Array} Отфильтрованный список точек
-   */
+  updateCoordinate(token, coordId, patch) {
+    const session = this.authModule.validateSession(token);
+    const point = dbStorage.coordinates.find((c) => c.id === coordId);
+    if (!point) throw new Error("Ошибка: навигационная точка не найдена.");
+
+    const world = dbStorage.worlds.find((w) => w.id === point.worldId);
+    if (!world || world.ownerId !== session.userId) {
+      throw new Error("Ошибка доступа: нет прав на изменение точки.");
+    }
+
+    if (patch.name) point.name = patch.name.trim();
+    if (typeof patch.x === "number") point.x = patch.x;
+    if (typeof patch.y === "number") point.y = patch.y;
+    if (typeof patch.z === "number") point.z = patch.z;
+    if (patch.category) point.category = patch.category;
+    return point;
+  }
+
   searchCoordinates(worldId, dimension = "", query = "") {
     return dbStorage.coordinates.filter((pt) => {
       const matchWorld = pt.worldId === worldId;

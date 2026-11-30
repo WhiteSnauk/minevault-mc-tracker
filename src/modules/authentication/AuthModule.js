@@ -4,14 +4,9 @@ import { hashPassword, verifyPassword } from "../../utils/cryptoHelper.js";
 import { dbStorage } from "../../services/StorageService.js";
 
 /**
- * Модуль 1: Аутентификация и управление профилем пользователя (FR-01, FR-02, FR-10)
+ * Модуль 1 (завершённый): Аутентификация, сессии и управление темой профиля (FR-01, FR-02, FR-10)
  */
 export class AuthModule {
-  /**
-   * Регистрирует нового пользователя в системе
-   * @param {Object} userData - { username, email, password }
-   * @returns {Object} Созданный профиль пользователя без хеша пароля
-   */
   registerUser(userData) {
     const { username, email, password } = userData || {};
 
@@ -46,12 +41,6 @@ export class AuthModule {
     return safeUser;
   }
 
-  /**
-   * Выполняет вход пользователя по логину/email и паролю
-   * @param {string} login - Никнейм или email
-   * @param {string} password - Пароль
-   * @returns {Object} Объект сессии с токеном и профилем
-   */
   loginUser(login, password) {
     if (!login || !password) {
       throw new Error("Необходимо указать логин и пароль.");
@@ -64,11 +53,36 @@ export class AuthModule {
       throw new Error("Ошибка авторизации: неверный логин или пароль.");
     }
 
-    return {
-      token: `mv_jwt_${crypto.randomBytes(12).toString("hex")}`,
+    const token = `mv_jwt_${crypto.randomBytes(12).toString("hex")}`;
+    const session = {
+      token,
       userId: user.id,
       username: user.username,
-      role: user.role
+      role: user.role,
+      createdAt: new Date().toISOString()
     };
+    dbStorage.sessions.set(token, session);
+    return session;
+  }
+
+  /**
+   * Валидирует токен активной сессии для межмодульных вызовов
+   */
+  validateSession(token) {
+    const session = dbStorage.sessions.get(token);
+    if (!session) {
+      throw new Error("Ошибка доступа: недействительный или истёкший токен сессии.");
+    }
+    return session;
+  }
+
+  /**
+   * Обновляет настройки панорамного фона и фоновой музыки профиля (FR-10)
+   */
+  updateThemeSettings(token, themePatch) {
+    const session = this.validateSession(token);
+    const user = dbStorage.users.find((u) => u.id === session.userId);
+    user.themeSettings = { ...user.themeSettings, ...themePatch };
+    return user.themeSettings;
   }
 }
