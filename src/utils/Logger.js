@@ -4,10 +4,6 @@ import { APP_CONFIG } from "../../config/appConfig.js";
 
 const LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"];
 
-/**
- * Единый модуль логирования MineVault (День 6)
- * Записывает метки времени, уровень, описание и маскирует секретные данные.
- */
 export class Logger {
   constructor(logFilePath = APP_CONFIG.LOG_FILE_PATH) {
     this.logFilePath = logFilePath;
@@ -17,18 +13,12 @@ export class Logger {
     }
   }
 
-  /**
-   * Форматирует локальную дату/время: YYYY-MM-DD HH:mm:ss
-   */
   _formatTimestamp(date = new Date()) {
     const pad = (n) => String(n).padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
            `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   }
 
-  /**
-   * Санитизирует строку: исключает пароли, токены и секреты из логов
-   */
   _sanitizeMessage(message) {
     if (typeof message !== "string") return String(message);
     return message
@@ -37,9 +27,6 @@ export class Logger {
       .replace(/(token\s*[:=]\s*)([^\s,;]+)/gi, "$1***");
   }
 
-  /**
-   * Основной метод записи события в консоль и файл журнала
-   */
   log(level, message, meta = null) {
     const upperLevel = LEVELS.includes(level) ? level : "INFO";
     const ts = this._formatTimestamp();
@@ -69,6 +56,15 @@ export class Logger {
   warn(msg, meta) { return this.log("WARNING", msg, meta); }
   error(msg, meta) { return this.log("ERROR", msg, meta); }
   critical(msg, meta) { return this.log("CRITICAL", msg, meta); }
+
+  logException(err, context = "") {
+    const code = err.code || "UNHANDLED_EXCEPTION";
+    const level = err.statusCode && err.statusCode < 500 ? "WARNING" : "ERROR";
+    this.log(level, `[${code}] ${context ? context + ": " : ""}${err.message}`, {
+      exceptionClass: err.name,
+      internalDetails: err.internalDetails || null
+    });
+  }
 }
 
 export const logger = new Logger();

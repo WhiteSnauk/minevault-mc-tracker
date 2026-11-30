@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { dbStorage } from "../../services/StorageService.js";
 import { logger } from "../../utils/Logger.js";
+import { DataValidator } from "../../validators/DataValidator.js";
+import { AuthorizationException, NotFoundException } from "../../errors/AppExceptions.js";
 
 export class ModPackModule {
   constructor(authModule) {
@@ -9,22 +11,18 @@ export class ModPackModule {
 
   addModToWorld(token, worldId, modDto) {
     const session = this.authModule.validateSession(token);
+    DataValidator.requireObject(modDto, "данные модификации");
+
     const world = dbStorage.worlds.find((w) => w.id === worldId);
     if (!world) {
-      logger.error("Add mod failed: world not found", { worldId });
-      throw new Error("Ошибка: мир не найден.");
+      throw new NotFoundException("Мир или сервер", { worldId });
     }
     if (world.ownerId !== session.userId) {
-      logger.warn("Add mod forbidden: not owner", { worldId, actorId: session.userId });
-      throw new Error("Ошибка доступа: изменять список модов может только владелец.");
+      throw new AuthorizationException("Изменять список модификаций может только владелец мира.");
     }
 
-    const modName = modDto && typeof modDto.modName === "string" ? modDto.modName.trim() : "";
-    const modVersion = modDto && typeof modDto.modVersion === "string" ? modDto.modVersion.trim() : "";
-    if (!modName || !modVersion) {
-      logger.warn("Add mod rejected: missing mod name or version");
-      throw new Error("Ошибка валидации: укажите название и версию модификации.");
-    }
+    const modName = DataValidator.requireString(modDto.modName, "Название мода", 2, 60);
+    const modVersion = DataValidator.requireString(modDto.modVersion, "Версия мода", 1, 30);
 
     const modItem = {
       id: crypto.randomUUID(),
@@ -34,7 +32,7 @@ export class ModPackModule {
       side: modDto.side || "Client/Server"
     };
     dbStorage.mods.push(modItem);
-    logger.info("Mod added to world", { worldId, modName, modVersion });
+    logger.info("Mod added", { worldId, modName, modVersion });
     return modItem;
   }
 }
