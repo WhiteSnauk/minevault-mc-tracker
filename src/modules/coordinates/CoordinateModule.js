@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { APP_CONFIG } from "../../../config/appConfig.js";
 import { dbStorage } from "../../services/StorageService.js";
+import { logger } from "../../utils/Logger.js";
 
 /**
- * Модуль 3 (завершённый): Навигационные координаты, конвертация 1:8 и редактирование точек (FR-05, FR-06, FR-09)
+ * Модуль 3 (после отладки BUG-003 и логирования): Навигационные координаты и Незер 1:8
  */
 export class CoordinateModule {
   constructor(authModule) {
@@ -11,8 +12,9 @@ export class CoordinateModule {
   }
 
   convertNetherRatio(x, z, fromDimension) {
-    if (typeof x !== "number" || typeof z !== "number" || Number.isNaN(x) || Number.isNaN(z)) {
-      throw new Error("Ошибка расчёта: координаты X и Z должны быть числами.");
+    if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) {
+      logger.warn("Nether conversion rejected: non-finite coordinates");
+      throw new Error("Ошибка расчёта: координаты X и Z должны быть конечными числами.");
     }
     if (fromDimension === "Overworld") {
       return {
@@ -28,6 +30,7 @@ export class CoordinateModule {
         z: Math.round(z * APP_CONFIG.NETHER_RATIO)
       };
     }
+    logger.warn("Nether conversion rejected: unsupported dimension", { fromDimension });
     throw new Error("Конвертация 1:8 поддерживается только между Overworld и The Nether.");
   }
 
@@ -35,27 +38,33 @@ export class CoordinateModule {
     const session = this.authModule.validateSession(token);
     const world = dbStorage.worlds.find((w) => w.id === worldId);
     if (!world) {
+      logger.error("Add coordinate failed: world not found", { worldId });
       throw new Error("Ошибка: указанный мир или сервер не найден.");
     }
     if (world.ownerId !== session.userId) {
+      logger.warn("Add coordinate forbidden: not owner", { worldId, actorId: session.userId });
       throw new Error("Ошибка доступа: добавлять точки может только владелец мира.");
     }
 
     const { name, dimension, x, y, z, category, autoNetherPortal } = coordDto || {};
-    if (!name || name.trim() === "") {
+    const cleanName = typeof name === "string" ? name.trim() : "";
+    if (!cleanName) {
+      logger.warn("Add coordinate rejected: empty name");
       throw new Error("Ошибка валидации: укажите название навигационной точки.");
     }
     if (!APP_CONFIG.SUPPORTED_DIMENSIONS.includes(dimension)) {
+      logger.warn("Add coordinate rejected: invalid dimension", { dimension });
       throw new Error("Ошибка валидации: недопустимое измерение Minecraft.");
     }
-    if ([x, y, z].some((val) => typeof val !== "number" || Number.isNaN(val))) {
+    if ([x, y, z].some((val) => typeof val !== "number" || !Number.isFinite(val))) {
+      logger.warn("Add coordinate rejected: invalid XYZ values");
       throw new Error("Ошибка валидации: координаты X, Y, Z должны быть корректными числами.");
     }
 
     const mainPoint = {
       id: crypto.randomUUID(),
       worldId,
-      name: name.trim(),
+      name: cleanName,
       dimension,
       x,
       y,
@@ -70,7 +79,7 @@ export class CoordinateModule {
       linkedPortal = {
         id: crypto.randomUUID(),
         worldId,
-        name: `${name.trim()} (Портал ${converted.dimension})`,
+        name: `${cleanName} (Портал ${converted.dimension})`,
         dimension: converted.dimension,
         x: converted.x,
         y,
@@ -80,33 +89,7 @@ export class CoordinateModule {
       dbStorage.coordinates.push(linkedPortal);
     }
 
+    logger.info("Coordinate point added", { worldId, name: cleanName, hasLinkedPortal: Boolean(linkedPortal) });
     return { mainPoint, linkedPortal };
-  }
-
-  updateCoordinate(token, coordId, patch) {
-    const session = this.authModule.validateSession(token);
-    const point = dbStorage.coordinates.find((c) => c.id === coordId);
-    if (!point) throw new Error("Ошибка: навигационная точка не найдена.");
-
-    const world = dbStorage.worlds.find((w) => w.id === point.worldId);
-    if (!world || world.ownerId !== session.userId) {
-      throw new Error("Ошибка доступа: нет прав на изменение точки.");
-    }
-
-    if (patch.name) point.name = patch.name.trim();
-    if (typeof patch.x === "number") point.x = patch.x;
-    if (typeof patch.y === "number") point.y = patch.y;
-    if (typeof patch.z === "number") point.z = patch.z;
-    if (patch.category) point.category = patch.category;
-    return point;
-  }
-
-  searchCoordinates(worldId, dimension = "", query = "") {
-    return dbStorage.coordinates.filter((pt) => {
-      const matchWorld = pt.worldId === worldId;
-      const matchDim = dimension ? pt.dimension === dimension : true;
-      const matchQuery = query ? pt.name.toLowerCase().includes(query.toLowerCase()) : true;
-      return matchWorld && matchDim && matchQuery;
-    });
   }
 }

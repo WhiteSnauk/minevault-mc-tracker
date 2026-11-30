@@ -4,9 +4,10 @@ import { AuthModule } from "./modules/authentication/AuthModule.js";
 import { WorldModule } from "./modules/worlds/WorldModule.js";
 import { CoordinateModule } from "./modules/coordinates/CoordinateModule.js";
 import { ModPackModule } from "./modules/mods/ModPackModule.js";
+import { logger } from "./utils/Logger.js";
 
 /**
- * Единая точка входа приложения MineVault (День 5: интеграция модулей)
+ * Точка входа приложения MineVault v0.6.0 с поддержкой отладки и логирования
  */
 class MineVaultApplication {
   constructor() {
@@ -18,36 +19,24 @@ class MineVaultApplication {
     this.modPackModule = null;
   }
 
-  /**
-   * Инициализирует конфигурацию, хранилище и связывает программные модули
-   */
   initialize() {
-    console.log(`[INIT] Запуск ${this.config.APP_NAME} v${this.config.VERSION}...`);
+    logger.info("Application started", { app: this.config.APP_NAME, version: this.config.VERSION });
     this.storage.init();
-    console.log("[INIT] Слой хранения данных (StorageService) инициализирован.");
-
-    // Внедрение зависимостей (DI) между модулями
     this.authModule = new AuthModule();
     this.worldModule = new WorldModule(this.authModule);
     this.coordinateModule = new CoordinateModule(this.authModule);
     this.modPackModule = new ModPackModule(this.authModule);
-    console.log("[INIT] Модули AuthModule, WorldModule, CoordinateModule и ModPackModule успешно интегрированы.");
+    logger.debug("All modules initialized and wired via DI");
   }
 
-  /**
-   * Выполняет сквозной пользовательский сценарий работы интегрированной системы
-   */
   runMainWorkflow() {
-    // Шаг 1: Регистрация и вход
     const user = this.authModule.registerUser({
       username: "WhiteSnauk",
       email: "snauk@minevault.ru",
       password: "CraftPassword123"
     });
     const session = this.authModule.loginUser("WhiteSnauk", "CraftPassword123");
-    console.log(`[AUTH] Пользователь ${user.username} авторизован (токен: ${session.token.slice(0, 14)}...).`);
 
-    // Шаг 2: Создание карточки сервера (передача токена сессии из AuthModule в WorldModule)
     const server = this.worldModule.createWorld(session.token, {
       title: "SMP Приватный Сезон 4",
       mode: "Multiplayer",
@@ -57,15 +46,11 @@ class MineVaultApplication {
       serverIp: "play.smp-vault.ru",
       isPublic: true
     });
-    console.log(`[WORLD] Создан мир: "${server.title}" [${server.coreType} ${server.mcVersion}]`);
 
-    // Шаг 3: Редактирование описания/версии мира
     this.worldModule.updateWorld(session.token, server.id, {
-      title: "SMP Приватный Сезон 4 (Обновлён)"
+      title: "SMP Приватный Сезон 4 (Отлажен)"
     });
-    console.log(`[WORLD] Карточка мира обновлена: "${server.title}"`);
 
-    // Шаг 4: Добавление координат с авто-порталом в Незер 1:8
     const coords = this.coordinateModule.addCoordinate(session.token, server.id, {
       name: "Главная база в вишнёвой роще",
       dimension: "Overworld",
@@ -75,38 +60,34 @@ class MineVaultApplication {
       category: "База",
       autoNetherPortal: true
     });
-    console.log(`[COORDS] Точка "${coords.mainPoint.name}" (${coords.mainPoint.x}, ${coords.mainPoint.z}) -> Незер (${coords.linkedPortal.x}, ${coords.linkedPortal.z})`);
 
-    // Шаг 5: Добавление модификации в сборку сервера
-    const mod = this.modPackModule.addModToWorld(session.token, server.id, {
+    this.modPackModule.addModToWorld(session.token, server.id, {
       modName: "Sodium",
       modVersion: "0.6.5+mc1.21.4",
       side: "Client"
     });
-    console.log(`[MODS] Добавлен мод: ${mod.modName} v${mod.modVersion}`);
 
-    // Шаг 6: Получение полной агрегированной карточки мира из всех модулей
-    const fullCard = this.worldModule.getWorldDetails(server.id);
-    console.log(`[SUMMARY] Сводка мира "${fullCard.title}": точек координат = ${fullCard.coordinates.length}, модов = ${fullCard.mods.length}`);
+    const details = this.worldModule.getWorldDetails(server.id);
+    logger.info("Main workflow completed", {
+      worldTitle: details.title,
+      coordsCount: details.coordinates.length,
+      modsCount: details.mods.length,
+      netherPortal: `${coords.linkedPortal.x}, ${coords.linkedPortal.z}`
+    });
   }
 
-  /**
-   * Корректное завершение работы приложения
-   */
   shutdown() {
     const stats = this.storage.getStats();
-    console.log(`[SHUTDOWN] Состояние БД: пользователей=${stats.usersCount}, миров=${stats.worldsCount}, точек=${stats.coordinatesCount}, модов=${stats.modsCount}.`);
-    console.log("[SHUTDOWN] Работа приложения MineVault корректно завершена (код выхода 0).");
+    logger.info("Application stopped cleanly", stats);
   }
 }
 
-// Точка запуска
 const app = new MineVaultApplication();
 try {
   app.initialize();
   app.runMainWorkflow();
   app.shutdown();
 } catch (error) {
-  console.error("[FATAL ERROR]", error.message);
+  logger.critical("Unhandled fatal error in application", { message: error.message });
   process.exit(1);
 }

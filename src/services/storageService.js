@@ -1,6 +1,3 @@
-/**
- * Единый сервис хранения данных MineVault (слой доступа к данным)
- */
 export class StorageService {
   constructor() {
     this.users = [];
