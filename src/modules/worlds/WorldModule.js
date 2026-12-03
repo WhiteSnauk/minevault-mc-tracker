@@ -64,7 +64,15 @@ export class WorldModule {
     }
 
     if (updates.title !== undefined) {
-      world.title = DataValidator.requireString(updates.title, "Название мира", 2, 80);
+      const nextTitle = DataValidator.requireString(updates.title, "Название мира", 2, 80);
+      // BUG-001 fix: prevent duplicate world names for the same owner on rename
+      const duplicate = dbStorage.worlds.some(
+        (w) => w.id !== world.id && w.ownerId === session.userId && w.title.toLowerCase() === nextTitle.toLowerCase()
+      );
+      if (duplicate) {
+        throw new BusinessRuleException(`Мир с названием «${nextTitle}» уже существует в вашем профиле.`);
+      }
+      world.title = nextTitle;
     }
     if (updates.serverIp !== undefined && world.mode === "Multiplayer") {
       world.serverIp = DataValidator.validateServerIp(updates.serverIp);

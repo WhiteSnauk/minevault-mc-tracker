@@ -47,6 +47,11 @@ export class CoordinateModule {
     const y = DataValidator.validateFiniteRange(coordDto.y, "Высота Y", APP_CONFIG.MIN_Y, APP_CONFIG.MAX_Y);
     const z = DataValidator.validateFiniteRange(coordDto.z, "Координата Z", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
 
+    // BUG-002 fix: validate category if provided so blank/invalid category does not slip through
+    const category = coordDto.category !== undefined
+      ? DataValidator.requireString(coordDto.category, "Категория точки", 2, 30)
+      : "База";
+
     const mainPoint = {
       id: crypto.randomUUID(),
       worldId,
@@ -55,7 +60,7 @@ export class CoordinateModule {
       x,
       y,
       z,
-      category: coordDto.category || "База"
+      category
     };
     dbStorage.coordinates.push(mainPoint);
 
