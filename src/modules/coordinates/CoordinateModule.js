@@ -29,6 +29,20 @@ export class CoordinateModule {
     };
   }
 
+  buildLinkedPortal(worldId, name, dimension, x, y, z) {
+    const converted = this.convertNetherRatio(x, z, dimension);
+    return {
+      id: crypto.randomUUID(),
+      worldId,
+      name: `${name} (Портал ${converted.dimension})`,
+      dimension: converted.dimension,
+      x: converted.x,
+      y,
+      z: converted.z,
+      category: "Портал"
+    };
+  }
+
   addCoordinate(token, worldId, coordDto) {
     const session = this.authModule.validateSession(token);
     DataValidator.requireObject(coordDto, "данные навигационной точки");
@@ -46,37 +60,16 @@ export class CoordinateModule {
     const x = DataValidator.validateFiniteRange(coordDto.x, "Координата X", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
     const y = DataValidator.validateFiniteRange(coordDto.y, "Высота Y", APP_CONFIG.MIN_Y, APP_CONFIG.MAX_Y);
     const z = DataValidator.validateFiniteRange(coordDto.z, "Координата Z", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
-
-    // BUG-002 fix: validate category if provided so blank/invalid category does not slip through
     const category = coordDto.category !== undefined
       ? DataValidator.requireString(coordDto.category, "Категория точки", 2, 30)
       : "База";
 
-    const mainPoint = {
-      id: crypto.randomUUID(),
-      worldId,
-      name,
-      dimension,
-      x,
-      y,
-      z,
-      category
-    };
+    const mainPoint = { id: crypto.randomUUID(), worldId, name, dimension, x, y, z, category };
     dbStorage.coordinates.push(mainPoint);
 
     let linkedPortal = null;
     if (coordDto.autoNetherPortal) {
-      const converted = this.convertNetherRatio(x, z, dimension);
-      linkedPortal = {
-        id: crypto.randomUUID(),
-        worldId,
-        name: `${name} (Портал ${converted.dimension})`,
-        dimension: converted.dimension,
-        x: converted.x,
-        y,
-        z: converted.z,
-        category: "Портал"
-      };
+      linkedPortal = this.buildLinkedPortal(worldId, name, dimension, x, y, z);
       dbStorage.coordinates.push(linkedPortal);
     }
 

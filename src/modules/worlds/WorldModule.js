@@ -10,24 +10,41 @@ export class WorldModule {
     this.authModule = authModule;
   }
 
+  hasDuplicateTitle(ownerId, title, excludeWorldId = null) {
+    const normalized = title.trim().toLowerCase();
+    return dbStorage.worlds.some(
+      (w) => w.id !== excludeWorldId && w.ownerId === ownerId && w.title.toLowerCase() === normalized
+    );
+  }
+
+  applyWorldUpdates(world, ownerId, updates) {
+    if (updates.title !== undefined) {
+      const nextTitle = DataValidator.requireString(updates.title, "Название мира", 2, 80);
+      if (this.hasDuplicateTitle(ownerId, nextTitle, world.id)) {
+        throw new BusinessRuleException(`Мир с названием «${nextTitle}» уже существует в вашем профиле.`);
+      }
+      world.title = nextTitle;
+    }
+    if (updates.serverIp !== undefined && world.mode === "Multiplayer") {
+      world.serverIp = DataValidator.validateServerIp(updates.serverIp);
+    }
+    if (typeof updates.isPublic === "boolean") {
+      world.isPublic = updates.isPublic;
+    }
+  }
+
   createWorld(token, worldDto) {
     const session = this.authModule.validateSession(token);
     DataValidator.requireObject(worldDto, "данные мира или сервера");
 
     const title = DataValidator.requireString(worldDto.title, "Название мира", 2, 80);
-    const mode = worldDto.mode === "Multiplayer" ? "Multiplayer" : "Singleplayer";
-    const serverIp = mode === "Multiplayer" ? DataValidator.validateServerIp(worldDto.serverIp) : null;
-
-    const duplicate = dbStorage.worlds.some(
-      (w) => w.ownerId === session.userId && w.title.toLowerCase() === title.toLowerCase()
-    );
-    if (duplicate) {
+    if (this.hasDuplicateTitle(session.userId, title)) {
       throw new BusinessRuleException(`Мир с названием «${title}» уже существует в вашем профиле.`);
     }
 
-    const coreType = APP_CONFIG.SUPPORTED_LOADERS.includes(worldDto.coreType)
-      ? worldDto.coreType
-      : "Vanilla";
+    const mode = worldDto.mode === "Multiplayer" ? "Multiplayer" : "Singleplayer";
+    const serverIp = mode === "Multiplayer" ? DataValidator.validateServerIp(worldDto.serverIp) : null;
+    const coreType = APP_CONFIG.SUPPORTED_LOADERS.includes(worldDto.coreType) ? worldDto.coreType : "Vanilla";
 
     const worldCard = {
       id: crypto.randomUUID(),
@@ -63,24 +80,7 @@ export class WorldModule {
       );
     }
 
-    if (updates.title !== undefined) {
-      const nextTitle = DataValidator.requireString(updates.title, "Название мира", 2, 80);
-      // BUG-001 fix: prevent duplicate world names for the same owner on rename
-      const duplicate = dbStorage.worlds.some(
-        (w) => w.id !== world.id && w.ownerId === session.userId && w.title.toLowerCase() === nextTitle.toLowerCase()
-      );
-      if (duplicate) {
-        throw new BusinessRuleException(`Мир с названием «${nextTitle}» уже существует в вашем профиле.`);
-      }
-      world.title = nextTitle;
-    }
-    if (updates.serverIp !== undefined && world.mode === "Multiplayer") {
-      world.serverIp = DataValidator.validateServerIp(updates.serverIp);
-    }
-    if (typeof updates.isPublic === "boolean") {
-      world.isPublic = updates.isPublic;
-    }
-
+    this.applyWorldUpdates(world, session.userId, updates);
     logger.info("World updated", { worldId: world.id, title: world.title });
     return world;
   }
