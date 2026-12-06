@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { dbStorage } from "../src/services/storageService.js";
+import { dbStorage } from "../src/services/StorageService.js";
 import { AuthModule } from "../src/modules/authentication/AuthModule.js";
 import { WorldModule } from "../src/modules/worlds/WorldModule.js";
 import { CoordinateModule } from "../src/modules/coordinates/CoordinateModule.js";
