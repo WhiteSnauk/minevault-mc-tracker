@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">94.73% </span>
+                <span class="strong">94.2% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>72/76</span>
+                <span class='fraction'>65/69</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">66.66% </span>
+                <span class="strong">70% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>6/9</span>
+                <span class='fraction'>7/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>3/3</span>
+                <span class='fraction'>4/4</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">94.73% </span>
+                <span class="strong">94.2% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>72/76</span>
+                <span class='fraction'>65/69</span>
             </div>
         
             
@@ -142,14 +142,7 @@
 <a name='L77'></a><a href='#L77'>77</a>
 <a name='L78'></a><a href='#L78'>78</a>
 <a name='L79'></a><a href='#L79'>79</a>
-<a name='L80'></a><a href='#L80'>80</a>
-<a name='L81'></a><a href='#L81'>81</a>
-<a name='L82'></a><a href='#L82'>82</a>
-<a name='L83'></a><a href='#L83'>83</a>
-<a name='L84'></a><a href='#L84'>84</a>
-<a name='L85'></a><a href='#L85'>85</a>
-<a name='L86'></a><a href='#L86'>86</a>
-<a name='L87'></a><a href='#L87'>87</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<a name='L80'></a><a href='#L80'>80</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
@@ -179,6 +172,20 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
@@ -197,34 +204,13 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
@@ -266,6 +252,20 @@ export class CoordinateModule {
     };
   }
 &nbsp;
+  buildLinkedPortal(worldId, name, dimension, x, y, z) {
+    const converted = this.convertNetherRatio(x, z, dimension);
+    return {
+      id: crypto.randomUUID(),
+      worldId,
+      name: `${name} (Портал ${converted.dimension})`,
+      dimension: converted.dimension,
+      x: converted.x,
+      y,
+      z: converted.z,
+      category: "Портал"
+    };
+  }
+&nbsp;
   addCoordinate(token, worldId, coordDto) {
     const session = this.authModule.validateSession(token);
     DataValidator.requireObject(coordDto, "данные навигационной точки");
@@ -283,37 +283,16 @@ export class CoordinateModule {
     const x = DataValidator.validateFiniteRange(coordDto.x, "Координата X", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
     const y = DataValidator.validateFiniteRange(coordDto.y, "Высота Y", APP_CONFIG.MIN_Y, APP_CONFIG.MAX_Y);
     const z = DataValidator.validateFiniteRange(coordDto.z, "Координата Z", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
-&nbsp;
-    // BUG-002 fix: validate category if provided so blank/invalid category does not slip through
     const category = coordDto.category !== undefined
 <span class="branch-0 cbranch-no" title="branch not covered" >      ? DataValidator.requireString(coordDto.category, "Категория точки", 2, 30)</span>
       : "База";
 &nbsp;
-    const mainPoint = {
-      id: crypto.randomUUID(),
-      worldId,
-      name,
-      dimension,
-      x,
-      y,
-      z,
-      category
-    };
+    const mainPoint = { id: crypto.randomUUID(), worldId, name, dimension, x, y, z, category };
     dbStorage.coordinates.push(mainPoint);
 &nbsp;
     let linkedPortal = null;
     if (coordDto.autoNetherPortal) {
-      const converted = this.convertNetherRatio(x, z, dimension);
-      linkedPortal = {
-        id: crypto.randomUUID(),
-        worldId,
-        name: `${name} (Портал ${converted.dimension})`,
-        dimension: converted.dimension,
-        x: converted.x,
-        y,
-        z: converted.z,
-        category: "Портал"
-      };
+      linkedPortal = this.buildLinkedPortal(worldId, name, dimension, x, y, z);
       dbStorage.coordinates.push(linkedPortal);
     }
 &nbsp;
@@ -328,7 +307,7 @@ export class CoordinateModule {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-06T11:37:54.475Z
+                at 2026-12-06T13:21:03.339Z
             </div>
         <script src="../../prettify.js"></script>
         <script>
