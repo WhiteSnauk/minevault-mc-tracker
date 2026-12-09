@@ -1,0 +1,8 @@
+{
+  "name": "MineVault",
+  "description": "Локальный игровой органайзер и база знаний для личных миров Minecraft: координаты с конвертером 1:8, заметки, переменные, реестр модов, музыкальный плеер и локальное хранение.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

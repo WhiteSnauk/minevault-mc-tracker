@@ -3,58 +3,63 @@ import { APP_CONFIG } from "../../../config/appConfig.js";
 import { dbStorage } from "../../services/StorageService.js";
 import { logger } from "../../utils/Logger.js";
 import { DataValidator } from "../../validators/DataValidator.js";
-import { AuthorizationException, NotFoundException } from "../../errors/AppExceptions.js";
+import { AuthorizationException, NotFoundException, ValidationException } from "../../errors/AppExceptions.js";
 
 export class CoordinateModule {
   constructor(authModule) {
     this.authModule = authModule;
   }
 
-  convertNetherRatio(x, z, fromDimension) {
-    DataValidator.validateFiniteRange(x, "Координата X", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
-    DataValidator.validateFiniteRange(z, "Координата Z", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
-    DataValidator.validateNetherConversionAllowed(fromDimension);
-
+  convertNetherRatio(x, z, fromDimension = "Overworld") {
+    const nx = DataValidator.validateFiniteNumber(x, "X");
+    const nz = DataValidator.validateFiniteNumber(z, "Z");
+    if (fromDimension === "The End") {
+      throw new ValidationException("Конвертация 1:8 невозможна для измерения The End.");
+    }
     if (fromDimension === "Overworld") {
       return {
         dimension: "The Nether",
-        x: Math.round(x / APP_CONFIG.NETHER_RATIO),
-        z: Math.round(z / APP_CONFIG.NETHER_RATIO)
+        x: Math.round(nx / APP_CONFIG.NETHER_RATIO),
+        z: Math.round(nz / APP_CONFIG.NETHER_RATIO)
       };
     }
-    return {
-      dimension: "Overworld",
-      x: Math.round(x * APP_CONFIG.NETHER_RATIO),
-      z: Math.round(z * APP_CONFIG.NETHER_RATIO)
-    };
+    if (fromDimension === "The Nether") {
+      return {
+        dimension: "Overworld",
+        x: Math.round(nx * APP_CONFIG.NETHER_RATIO),
+        z: Math.round(nz * APP_CONFIG.NETHER_RATIO)
+      };
+    }
+    throw new ValidationException("Неподдерживаемое измерение для конвертации.");
   }
 
-  addCoordinate(token, worldId, coordDto) {
+  addCoordinate(token, worldId, dto) {
     const session = this.authModule.validateSession(token);
-    DataValidator.requireObject(coordDto, "данные навигационной точки");
+    DataValidator.requireObject(dto, "координата");
 
     const world = dbStorage.worlds.find((w) => w.id === worldId);
     if (!world) {
-      throw new NotFoundException("Мир или сервер", { worldId });
+      throw new NotFoundException("Мир", { worldId });
     }
     if (world.ownerId !== session.userId) {
-      throw new AuthorizationException("Добавлять координаты может только владелец мира.", { worldId, actorId: session.userId });
+      throw new AuthorizationException("Добавлять координаты может только владелец мира.");
     }
 
-    const name = DataValidator.requireString(coordDto.name, "Название точки", 2, 60);
-    const dimension = DataValidator.validateDimension(coordDto.dimension);
-    const x = DataValidator.validateFiniteRange(coordDto.x, "Координата X", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
-    const y = DataValidator.validateFiniteRange(coordDto.y, "Высота Y", APP_CONFIG.MIN_Y, APP_CONFIG.MAX_Y);
-    const z = DataValidator.validateFiniteRange(coordDto.z, "Координата Z", APP_CONFIG.MIN_COORD, APP_CONFIG.MAX_COORD);
-
-    // BUG-002 fix: validate category if provided so blank/invalid category does not slip through
-    const category = coordDto.category !== undefined
-      ? DataValidator.requireString(coordDto.category, "Категория точки", 2, 30)
-      : "База";
+    const name = DataValidator.requireString(dto.name, "Название точки", 2, 80);
+    const dimension = APP_CONFIG.SUPPORTED_DIMENSIONS.includes(dto.dimension)
+      ? dto.dimension
+      : "Overworld";
+    const x = DataValidator.validateFiniteNumber(dto.x, "X");
+    const y = DataValidator.validateFiniteNumber(dto.y, "Y");
+    if (y < -64 || y > 320) {
+      throw new ValidationException("Высота Y должна находиться в диапазоне от -64 до 320.");
+    }
+    const z = DataValidator.validateFiniteNumber(dto.z, "Z");
+    const category = typeof dto.category === "string" && dto.category.trim() ? dto.category.trim() : "База";
 
     const mainPoint = {
       id: crypto.randomUUID(),
-      worldId,
+      worldId: world.id,
       name,
       dimension,
       x,
@@ -62,25 +67,25 @@ export class CoordinateModule {
       z,
       category
     };
-    dbStorage.coordinates.push(mainPoint);
+    dbStorage.coordinates.unshift(mainPoint);
 
     let linkedPortal = null;
-    if (coordDto.autoNetherPortal) {
+    if (dto.autoNetherPortal && dimension !== "The End") {
       const converted = this.convertNetherRatio(x, z, dimension);
       linkedPortal = {
         id: crypto.randomUUID(),
-        worldId,
-        name: `${name} (Портал ${converted.dimension})`,
+        worldId: world.id,
+        name: `${name} (Портал 1:8)`,
         dimension: converted.dimension,
         x: converted.x,
-        y,
+        y: Math.min(120, Math.max(32, y)),
         z: converted.z,
         category: "Портал"
       };
-      dbStorage.coordinates.push(linkedPortal);
+      dbStorage.coordinates.unshift(linkedPortal);
     }
 
-    logger.info("Coordinate saved", { worldId, name, hasLinkedPortal: Boolean(linkedPortal) });
+    logger.info("Coordinate saved", { worldId: world.id, coordId: mainPoint.id });
     return { mainPoint, linkedPortal };
   }
 }

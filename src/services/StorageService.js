@@ -1,8 +1,6 @@
-import { StorageException } from "../errors/AppExceptions.js";
-
-export class StorageService {
+class StorageService {
   constructor() {
-    this.isConnected = false;
+    this.connected = false;
     this.users = [];
     this.sessions = new Map();
     this.worlds = [];
@@ -11,29 +9,26 @@ export class StorageService {
   }
 
   init() {
+    this.connected = true;
     this.users = [];
-    this.sessions.clear();
+    this.sessions = new Map();
     this.worlds = [];
     this.coordinates = [];
     this.mods = [];
-    this.isConnected = true;
-    return true;
   }
 
   ensureConnected() {
-    if (!this.isConnected) {
-      throw new StorageException("Хранилище данных временно недоступно.", { reason: "DB_DISCONNECTED" });
+    if (!this.connected) {
+      this.init();
     }
   }
 
   getStats() {
     return {
-      isConnected: this.isConnected,
-      usersCount: this.users.length,
-      activeSessions: this.sessions.size,
-      worldsCount: this.worlds.length,
-      coordinatesCount: this.coordinates.length,
-      modsCount: this.mods.length
+      users: this.users.length,
+      worlds: this.worlds.length,
+      coordinates: this.coordinates.length,
+      mods: this.mods.length
     };
   }
 }

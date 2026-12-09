@@ -1,101 +1,76 @@
 import { APP_CONFIG } from "../../config/appConfig.js";
-import { ValidationException, BusinessRuleException } from "../errors/AppExceptions.js";
+import { BusinessRuleException, ValidationException } from "../errors/AppExceptions.js";
 
-/**
- * Централизованный валидатор входных данных MineVault (День 7)
- * Проверяет обязательные поля, типы, длины строк, числовые диапазоны, форматы и бизнес-правила.
- */
 export class DataValidator {
-  static requireObject(payload, entityLabel = "данные запроса") {
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-      throw new ValidationException(`Не переданы корректные ${entityLabel}.`, "payload", { receivedType: typeof payload });
+  static requireObject(value, label = "данные") {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new ValidationException(`Некорректный формат поля «${label}».`);
     }
   }
 
-  static requireString(value, fieldName, minLen, maxLen) {
-    if (typeof value !== "string") {
-      throw new ValidationException(`Поле «${fieldName}» должно быть строкой.`, fieldName, { receivedType: typeof value });
+  static requireString(value, label, minLen = 1, maxLen = 120) {
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new ValidationException(`Поле «${label}» обязательно для заполнения.`);
     }
-    const trimmed = value.trim();
-    if (trimmed.length === 0) {
-      throw new ValidationException(`Поле «${fieldName}» обязательно для заполнения.`, fieldName);
-    }
-    if (trimmed.length < minLen || trimmed.length > maxLen) {
+    const clean = value.trim();
+    if (clean.length < minLen || clean.length > maxLen) {
       throw new ValidationException(
-        `Длина поля «${fieldName}» должна составлять от ${minLen} до ${maxLen} символов.`,
-        fieldName,
-        { length: trimmed.length }
+        `Поле «${label}» должно содержать от ${minLen} до ${maxLen} символов.`
       );
     }
-    return trimmed;
+    return clean;
   }
 
   static validateEmail(email) {
-    const clean = this.requireString(email, "Электронная почта", 5, 100).toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const clean = DataValidator.requireString(email, "Электронная почта", 5, 120).toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(clean)) {
-      throw new ValidationException("Некорректный формат адреса электронной почты.", "email", { email: clean });
+      throw new ValidationException("Некорректный формат электронной почты.");
     }
     return clean;
   }
 
   static validatePassword(password) {
-    if (typeof password !== "string" || password.length === 0) {
-      throw new ValidationException("Пароль обязателен для заполнения.", "password");
-    }
-    if (password.length < APP_CONFIG.MIN_PASSWORD_LENGTH || password.length > APP_CONFIG.MAX_PASSWORD_LENGTH) {
+    if (typeof password !== "string" || password.length < APP_CONFIG.MIN_PASSWORD_LENGTH) {
       throw new ValidationException(
-        `Пароль должен содержать от ${APP_CONFIG.MIN_PASSWORD_LENGTH} до ${APP_CONFIG.MAX_PASSWORD_LENGTH} символов.`,
-        "password"
+        `Пароль должен содержать минимум ${APP_CONFIG.MIN_PASSWORD_LENGTH} символов.`
       );
     }
-    if (!/[A-Za-zА-Яа-я]/.test(password) || !/\d/.test(password)) {
-      throw new ValidationException("Пароль должен содержать хотя бы одну букву и одну цифру.", "password");
+    if (!/[a-zA-Zа-яА-Я]/.test(password) || !/\d/.test(password)) {
+      throw new ValidationException("Пароль должен содержать как буквы, так и цифры.");
     }
     return password;
   }
 
   static validateServerIp(ip) {
-    const clean = this.requireString(ip, "IP-адрес сервера", 3, 120);
-    const hostPortRegex = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/;
-    if (!hostPortRegex.test(clean)) {
-      throw new ValidationException("Некорректный формат IP-адреса или домена сервера.", "serverIp", { ip: clean });
+    const clean = DataValidator.requireString(ip, "IP-адрес сервера", 3, 120);
+    if (/\s/.test(clean)) {
+      throw new ValidationException("IP-адрес сервера не должен содержать пробелы.");
     }
     return clean;
   }
 
-  static validateFiniteRange(value, fieldName, min, max) {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new ValidationException(`Значение «${fieldName}» должно быть конечным числом.`, fieldName, { value });
+  static validateFiniteNumber(val, label) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) {
+      throw new ValidationException(`Поле «${label}» должно быть числом.`);
     }
-    if (value < min || value > max) {
-      throw new ValidationException(
-        `Значение «${fieldName}» выходит за допустимые пределы [${min}; ${max}].`,
-        fieldName,
-        { value }
-      );
-    }
-    return value;
+    return Math.round(num);
   }
 
-  static validateDimension(dimension) {
-    if (!APP_CONFIG.SUPPORTED_DIMENSIONS.includes(dimension)) {
+  static validateFiniteRange(val, label, min, max) {
+    const num = DataValidator.validateFiniteNumber(val, label);
+    if (num < min || num > max) {
       throw new ValidationException(
-        `Недопустимое измерение. Разрешены: ${APP_CONFIG.SUPPORTED_DIMENSIONS.join(", ")}.`,
-        "dimension",
-        { dimension }
+        `Поле «${label}» должно находиться в диапазоне от ${min} до ${max}.`
       );
     }
-    return dimension;
+    return num;
   }
 
-  static validateNetherConversionAllowed(fromDimension) {
-    if (fromDimension === "The End") {
-      throw new BusinessRuleException(
-        "Конвертация координат 1:8 невозможна для измерения The End.",
-        { fromDimension }
-      );
+  static validateNetherConversionAllowed(dimension) {
+    if (dimension === "The End") {
+      throw new BusinessRuleException("Конвертация портала 1:8 невозможна для измерения The End.");
     }
-    this.validateDimension(fromDimension);
   }
 }

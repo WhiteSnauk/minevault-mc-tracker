@@ -12,7 +12,7 @@ export class WorldModule {
 
   createWorld(token, worldDto) {
     const session = this.authModule.validateSession(token);
-    DataValidator.requireObject(worldDto, "данные мира или сервера");
+    DataValidator.requireObject(worldDto, "данные мира");
 
     const title = DataValidator.requireString(worldDto.title, "Название мира", 2, 80);
     const mode = worldDto.mode === "Multiplayer" ? "Multiplayer" : "Singleplayer";
@@ -54,7 +54,7 @@ export class WorldModule {
 
     const world = dbStorage.worlds.find((w) => w.id === worldId);
     if (!world) {
-      throw new NotFoundException("Мир или сервер", { worldId });
+      throw new NotFoundException("Мир", { worldId });
     }
     if (world.ownerId !== session.userId) {
       throw new AuthorizationException(
@@ -65,7 +65,6 @@ export class WorldModule {
 
     if (updates.title !== undefined) {
       const nextTitle = DataValidator.requireString(updates.title, "Название мира", 2, 80);
-      // BUG-001 fix: prevent duplicate world names for the same owner on rename
       const duplicate = dbStorage.worlds.some(
         (w) => w.id !== world.id && w.ownerId === session.userId && w.title.toLowerCase() === nextTitle.toLowerCase()
       );
@@ -89,7 +88,7 @@ export class WorldModule {
     dbStorage.ensureConnected();
     const world = dbStorage.worlds.find((w) => w.id === worldId);
     if (!world) {
-      throw new NotFoundException("Мир или сервер", { worldId });
+      throw new NotFoundException("Мир", { worldId });
     }
     return {
       ...world,

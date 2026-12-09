@@ -9,30 +9,31 @@ export class ModPackModule {
     this.authModule = authModule;
   }
 
-  addModToWorld(token, worldId, modDto) {
+  addModToWorld(token, worldId, dto) {
     const session = this.authModule.validateSession(token);
-    DataValidator.requireObject(modDto, "данные модификации");
+    DataValidator.requireObject(dto, "модификация");
 
     const world = dbStorage.worlds.find((w) => w.id === worldId);
     if (!world) {
-      throw new NotFoundException("Мир или сервер", { worldId });
+      throw new NotFoundException("Мир", { worldId });
     }
     if (world.ownerId !== session.userId) {
-      throw new AuthorizationException("Изменять список модификаций может только владелец мира.");
+      throw new AuthorizationException("Добавлять моды может только владелец мира.");
     }
 
-    const modName = DataValidator.requireString(modDto.modName, "Название мода", 2, 60);
-    const modVersion = DataValidator.requireString(modDto.modVersion, "Версия мода", 1, 30);
+    const modName = DataValidator.requireString(dto.modName, "Название мода", 2, 80);
+    const modVersion = DataValidator.requireString(dto.modVersion, "Версия мода", 1, 40);
+    const side = typeof dto.side === "string" && dto.side.trim() ? dto.side.trim() : "Client/Server";
 
     const modItem = {
       id: crypto.randomUUID(),
-      worldId,
+      worldId: world.id,
       modName,
       modVersion,
-      side: modDto.side || "Client/Server"
+      side
     };
     dbStorage.mods.push(modItem);
-    logger.info("Mod added", { worldId, modName, modVersion });
+    logger.info("Mod added", { worldId: world.id, modName });
     return modItem;
   }
 }

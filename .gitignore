@@ -1,5 +1,8 @@
 node_modules/
+dist/
+data/
 logs/*.log
 application.log
 .env
 *.tmp
+.playwright-cli/
