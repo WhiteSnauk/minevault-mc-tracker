@@ -1,6 +1,6 @@
 export const APP_CONFIG = {
   APP_NAME: "MineVault",
-  VERSION: "0.10.0",
+  VERSION: "1.0.0",
   STORAGE_KEY: "minevault_db",
   MIN_PASSWORD_LENGTH: 6,
   NETHER_RATIO: 8,

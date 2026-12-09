@@ -1,6 +1,6 @@
 {
   "name": "minevault-mc-tracker",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "description": "Локальный игровой органайзер и база знаний для миров Minecraft",
   "main": "server.ts",
   "type": "module",
