@@ -59,3 +59,6 @@ npm start
 ```
 
 Открыть в браузере: **http://localhost:3000**
+
+
+����� ᡮન: �஢�७� �� Windows (Node.js, Vite 8).
