@@ -1,4 +1,4 @@
-# Release Notes — MineVault v1.0.0
+# Release Notes - MineVault v1.0.0 (Стабильный локальный релиз)
 
 **Дата релиза:** 07.12.2026  
 **Версия (SemVer):** `v1.0.0` (первый стабильный релиз)  
@@ -59,3 +59,6 @@ npm start
 ```
 
 Открыть в браузере: **http://localhost:3000**
+
+
+����� ᡮન: �஢�७� �� Windows (Node.js, Vite 8).
